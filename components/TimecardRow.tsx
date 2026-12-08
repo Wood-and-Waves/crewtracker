@@ -468,6 +468,7 @@ export default function TimecardRow({
           dayDate={dayDate}
           authorId={authorId}
           roundingMinutes={roundingMinutes}
+          use24Hour={use24Hour}
           onClose={() => setEditingType(null)}
           // The row refreshes the page, not the dialog: the row owns the local
           // paint, so it owns the reconcile that follows it.

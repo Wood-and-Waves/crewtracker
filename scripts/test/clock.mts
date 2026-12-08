@@ -20,6 +20,7 @@ import { getChronologyError, isEligibleForBatch, roundWallTime, clearBlockedReas
 import { punchRefusal } from '../../lib/clockPunch.ts'
 import { summarizeCrewHours, type CrewHoursInput } from '../../lib/crewHours.ts'
 import { buildCrewMessage } from '../../lib/timesheet.ts'
+import { parseTypedTime, formatWallTime, typedTimeText } from '../../lib/typedTime.ts'
 
 let pass = 0, fail = 0
 const check = (name: string, actual: unknown, expected: unknown) => {
@@ -548,6 +549,53 @@ console.log('\n--- a crew member\'s own hours across the show ---')
     summarizeCrewHours([{ date: '2026-10-10', room: 'R', role: null, timecard: card({}, oneMinute) }], RULES, 1, fmt)
       .days[0].hours, 9)
 }
+
+// ---- Typing a time on a laptop (2026-12-08) ----
+console.log('\nparseTypedTime')
+{
+  const AM = '07:00', PM = '19:00'
+  const t = (s: string, ref = AM, h24 = false) => parseTypedTime(s, ref, h24)
+  check('1145a', t('1145a'), '11:45')
+  check('1145p', t('1145p'), '23:45')
+  check('9a', t('9a'), '09:00')
+  check('9 a', t('9 a'), '09:00')
+  check('930p', t('930p'), '21:30')
+  check('11:45 pm', t('11:45 pm'), '23:45')
+  check('11:45 p.m.', t('11:45 p.m.'), '23:45')
+  check('1145A, any case', t('1145A'), '11:45')
+  check('1800 is 6 PM', t('1800'), '18:00')
+  check('18:00 is 6 PM', t('18:00'), '18:00')
+  check('2130 is 9:30 PM', t('2130'), '21:30')
+  check('0600 is morning, whatever the box held', t('0600', PM), '06:00')
+  check('600 takes the morning from a morning box', t('600', AM), '06:00')
+  check('600 takes the evening from an evening box', t('600', PM), '18:00')
+  check('1145 typed at 11:30am is 11:45 AM', t('1145', '11:30'), '11:45')
+  check('600p is 6 PM', t('600p', AM), '18:00')
+  check('a bare 1200 is noon', t('1200', PM), '12:00')
+  check('a bare 12 is noon', t('12', AM), '12:00')
+  check('12a is midnight', t('12a'), '00:00')
+  check('12p is noon', t('12p'), '12:00')
+  check('0000 is midnight', t('0000', PM), '00:00')
+  check('a 24-hour account reads 600 as 6 AM even from an evening box', t('600', PM, true), '06:00')
+  check('a 24-hour account reads 1145 as 11:45', t('1145', PM, true), '11:45')
+  check('1175 is not a time', t('1175'), null)
+  check('2400 is not a time', t('2400'), null)
+  check('13p is not a time', t('13p'), null)
+  check('0a is not a time', t('0a'), null)
+  check('letters are not a time', t('lunch'), null)
+  check('empty is not a time', t(''), null)
+  check('five digits is not a time', t('11450'), null)
+}
+console.log('\nformatWallTime / typedTimeText')
+check('11:45 AM', formatWallTime('11:45'), '11:45 AM')
+check('noon', formatWallTime('12:00'), '12:00 PM')
+check('midnight', formatWallTime('00:00'), '12:00 AM')
+check('6 PM', formatWallTime('18:00'), '6:00 PM')
+check('24-hour account', formatWallTime('18:00', true), '18:00')
+check('the box opens on its short form', typedTimeText('07:00'), '7:00a')
+check('…in the evening', typedTimeText('19:15'), '7:15p')
+check('…for a 24-hour account', typedTimeText('07:00', true), '07:00')
+check('what the box opens on reads back as itself', parseTypedTime(typedTimeText('19:15'), '19:15'), '19:15')
 
 console.log(`\n${pass} passed, ${fail} failed\n`)
 process.exit(fail > 0 ? 1 : 0)

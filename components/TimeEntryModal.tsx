@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { PunchType, PUNCH_LABELS, Punch, getChronologyError, roundWallTime } from '@/lib/punches'
 import { zonedWallTimeToUtc, utcToZonedParts, addDays } from '@/lib/datetime'
 import Button from '@/components/ui/Button'
+import TypedTimeField, { usePreciseTyping } from '@/components/TypedTimeField'
 
 export default function TimeEntryModal({
   timecardId,
@@ -18,6 +19,7 @@ export default function TimeEntryModal({
   dayDate,
   authorId,
   roundingMinutes,
+  use24Hour = false,
   onClose,
   onSaved,
   onCleared,
@@ -34,6 +36,8 @@ export default function TimeEntryModal({
   authorId: string
   /** organizations.timecard_rounding_minutes — every punch lands on it. */
   roundingMinutes: number
+  /** The viewer's 24-hour setting; how a typed time is read and shown. */
+  use24Hour?: boolean
   onClose: () => void
   /**
    * The written punch, straight from the database's RETURNING. The row applies
@@ -77,6 +81,10 @@ export default function TimeEntryModal({
     : { dateStr: addDays(dayDate, nowOnGrid.dayOffset), timeStr: nowOnGrid.timeStr }
   const [dateStr, setDateStr] = useState(initial.dateStr)
   const [timeStr, setTimeStr] = useState(initial.timeStr)
+  // On a computer the time is TYPED ("1145a", Enter saves); a phone keeps the
+  // native wheel. null while the typed text is not a time — Save waits.
+  const typing = usePreciseTyping()
+  const [typedOk, setTypedOk] = useState(true)
 
   async function handleTravelToggle(checked: boolean) {
     setTravelDay(checked)
@@ -202,23 +210,29 @@ export default function TimeEntryModal({
                 onChange={e => setDateStr(e.target.value)}
                 className="flex-1 min-w-0 rounded-field bg-surface-2 border border-line px-4 py-3 text-sm text-ink outline-none focus:border-accent"
               />
-              <input
-                type="time"
-                value={timeStr}
-                step={roundingMinutes > 1 ? roundingMinutes * 60 : undefined}
-                onChange={e => setTimeStr(e.target.value)}
-                className="flex-1 min-w-0 rounded-field bg-surface-2 border border-line px-4 py-3 text-sm text-ink outline-none focus:border-accent"
-              />
+              {typing ? (
+                <TypedTimeField
+                  initial={initial.timeStr}
+                  roundingMinutes={roundingMinutes}
+                  use24Hour={use24Hour}
+                  onChange={t => { setTypedOk(!!t); if (t) setTimeStr(t) }}
+                  onEnter={() => { if (!loading) save() }}
+                  onEscape={onClose}
+                />
+              ) : (
+                <input
+                  type="time"
+                  value={timeStr}
+                  step={roundingMinutes > 1 ? roundingMinutes * 60 : undefined}
+                  onChange={e => setTimeStr(e.target.value)}
+                  className="flex-1 min-w-0 rounded-field bg-surface-2 border border-line px-4 py-3 text-sm text-ink outline-none focus:border-accent"
+                />
+              )}
             </div>
 
-            {/* Said out loud, because save() moves the typed time. A PM who
-                enters 8:07 and finds 8:15 on the row without being told has
-                been surprised by their own timesheet. */}
-            {roundingMinutes > 1 && (
-              <p className="-mt-2 mb-4 text-xs text-muted">
-                Recorded in {roundingMinutes}-minute steps, always rounded up.
-              </p>
-            )}
+            {/* The "Recorded in N-minute steps" line was removed 2026-12-08
+                (Dan: not needed). The typed field shows the rounded time
+                itself; the pre-filled time is already on the grid. */}
 
             {error && <p className="text-xs text-danger mb-3">{error}</p>}
 
@@ -229,8 +243,9 @@ export default function TimeEntryModal({
                   Clear
                 </Button>
               )}
-              <Button className="flex-1 py-3" onClick={save} disabled={loading}>
+              <Button className="flex-1 py-3" onClick={save} disabled={loading || !typedOk}>
                 {loading ? 'Saving...' : 'Save'}
+                {typing && !loading && <span aria-hidden className="opacity-75">↵</span>}
               </Button>
             </div>
           </>

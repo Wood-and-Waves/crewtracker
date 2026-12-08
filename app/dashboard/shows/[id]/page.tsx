@@ -495,6 +495,7 @@ export default async function ShowDetailPage({
           <div className="pb-1">
             <BatchPunchBar
               roundingMinutes={roundingMinutes}
+              use24Hour={user.use24Hour}
               authorId={user.id}
               locked={locked}
               timecards={dayTimecards}
@@ -533,6 +534,7 @@ export default async function ShowDetailPage({
               {crew.length > 0 && (
                 <BatchPunchBar
                   roundingMinutes={roundingMinutes}
+                  use24Hour={user.use24Hour}
                   authorId={user.id}
                   timecards={crew}
                   dayDate={activeDay.date}

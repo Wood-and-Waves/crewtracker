@@ -12,6 +12,7 @@ import {
 import { zonedWallTimeToUtc, addDays } from '@/lib/datetime'
 import { cn } from '@/lib/cn'
 import Button from '@/components/ui/Button'
+import TypedTimeField, { usePreciseTyping } from '@/components/TypedTimeField'
 
 // Shared time-picker + crew checklist used by both batch entry paths:
 //  - mode 'apply'  → PATH 1, pre-checks crew ELIGIBLE for a new punch
@@ -24,6 +25,7 @@ export default function BatchTimeModal({
   dayDate,
   timezone,
   roundingMinutes,
+  use24Hour = false,
   onCancel,
   onConfirm,
 }: {
@@ -33,6 +35,8 @@ export default function BatchTimeModal({
   dayDate: string
   /** organizations.timecard_rounding_minutes — every punch lands on it. */
   roundingMinutes: number
+  /** The viewer's 24-hour setting; how a typed time is read and shown. */
+  use24Hour?: boolean
   timezone: string
   onCancel: () => void
   onConfirm: (when: Date, checkedIds: Set<string>, markTravel: boolean) => void
@@ -53,6 +57,10 @@ export default function BatchTimeModal({
   const nowOnGrid = roundWallTime(nowInTz, roundingMinutes)
   const [dateStr, setDateStr] = useState(addDays(dayDate, nowOnGrid.dayOffset))
   const [timeStr, setTimeStr] = useState(nowOnGrid.timeStr)
+  // On a computer the time is TYPED ("1145a", Enter applies); a phone keeps
+  // the native wheel. False while the typed text is not a time.
+  const typing = usePreciseTyping()
+  const [typedOk, setTypedOk] = useState(true)
 
   function initialChecked(tc: BatchTimecard): boolean {
     return mode === 'change'
@@ -114,22 +122,25 @@ export default function BatchTimeModal({
                 onChange={e => setDateStr(e.target.value)}
                 className="flex-1 min-w-0 rounded-field bg-surface-2 border border-line px-4 py-3 text-sm text-ink outline-none focus:border-accent"
               />
-              <input
-                type="time"
-                value={timeStr}
-                step={roundingMinutes > 1 ? roundingMinutes * 60 : undefined}
-                onChange={e => setTimeStr(e.target.value)}
-                className="flex-1 min-w-0 rounded-field bg-surface-2 border border-line px-4 py-3 text-sm text-ink outline-none focus:border-accent"
-              />
+              {typing ? (
+                <TypedTimeField
+                  initial={nowOnGrid.timeStr}
+                  roundingMinutes={roundingMinutes}
+                  use24Hour={use24Hour}
+                  onChange={t => { setTypedOk(!!t); if (t) setTimeStr(t) }}
+                  onEnter={() => { if (checked.size > 0) confirm() }}
+                  onEscape={onCancel}
+                />
+              ) : (
+                <input
+                  type="time"
+                  value={timeStr}
+                  step={roundingMinutes > 1 ? roundingMinutes * 60 : undefined}
+                  onChange={e => setTimeStr(e.target.value)}
+                  className="flex-1 min-w-0 rounded-field bg-surface-2 border border-line px-4 py-3 text-sm text-ink outline-none focus:border-accent"
+                />
+              )}
             </div>
-          )}
-
-          {/* Said out loud, because confirm() moves the typed time — see
-              TimeEntryModal. */}
-          {roundingMinutes > 1 && (
-            <p className="-mt-2 mb-4 text-xs text-muted">
-              Recorded in {roundingMinutes}-minute steps, always rounded up.
-            </p>
           )}
         </div>
 
@@ -165,8 +176,13 @@ export default function BatchTimeModal({
 
         <div className="flex gap-3 p-6 pt-4 border-t border-line">
           <Button variant="ghost" className="flex-1 py-3" onClick={onCancel}>Cancel</Button>
-          <Button className="flex-1 py-3" onClick={confirm} disabled={checked.size === 0}>
+          <Button
+            className="flex-1 py-3"
+            onClick={confirm}
+            disabled={checked.size === 0 || (!markTravel && !typedOk)}
+          >
             {markTravel ? `Travel Day for ${checked.size}` : `Apply to ${checked.size}`}
+            {typing && !markTravel && <span aria-hidden className="opacity-75">↵</span>}
           </Button>
         </div>
       </div>

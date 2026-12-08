@@ -1286,10 +1286,25 @@ organization time rounding rules. Everywhere."). There are exactly three places 
 punch instant — `TimeEntryModal`, `BatchTimeModal` and `app/api/clock/punch` — and all three
 round before calling `zonedWallTimeToUtc`, honouring the `dayOffset` it returns. A fourth writer
 must do the same; `roundingMinutes` is a REQUIRED prop on the components that reach those modals
-precisely so the compiler names every call site instead of a default silently hiding one. Both PM
-modals say the rule out loud ("Recorded in 15-minute steps, always rounded up") and set the time
-input's `step`, because save() moves the time somebody just typed and a PM who enters 8:07 and
-finds 8:15 on the row deserves to have been told. **The pre-filled "now" is rounded too**
+precisely so the compiler names every call site instead of a default silently hiding one. The
+"Recorded in 15-minute steps, always rounded up" line both PM modals used to carry was REMOVED
+2026-12-08 (Dan: not needed) — on a computer the typed field shows the rounded time beside what
+was typed, and on a phone the pre-filled time is already on the grid.
+
+**ON A COMPUTER THE PUNCH TIME IS TYPED, AND ENTER APPLIES** (2026-12-08; Dan: "type 1145a enter
+and have it enter the time and apply it"). The browser's own time field splits into hour, minute
+and AM/PM boxes on a laptop, so `TimeEntryModal` and `BatchTimeModal` render
+`components/TypedTimeField.tsx` instead whenever `usePreciseTyping()` finds a mouse or trackpad
+(`(hover: hover) and (pointer: fine)`); a phone keeps the native wheel. The field opens focused
+with the time selected, shows the time it read — ALREADY ROUNDED — on its right, says "Not a time"
+in red and refuses Enter for anything it cannot read, and Escape cancels. Enter saves or applies,
+and the batch summary's Done button is focused so a second Enter closes it: the whole punch stays
+on the keyboard. `lib/typedTime.ts` is the reader, pinned in `clock.mts`: a or p decides the half
+of the day; an hour over 12 or a leading zero (`0600`) is 24-hour; a bare 12 is noon; otherwise a
+bare hour takes the half of the day of the time the box OPENED on; an account set to 24-hour time
+reads every bare number as 24-hour, which is why `use24Hour` now reaches both dialogs. It returns
+the time as typed and the dialogs round on save exactly as before — a fourth rounding path would be
+the bug. **The pre-filled "now" is rounded too**
 (2026-09-06): both modals used to open on the raw clock (5:02) and only round at Save, which
 Dan read as the rounding setting not working. `step` never touches the initial value.
 

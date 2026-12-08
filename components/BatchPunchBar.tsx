@@ -30,6 +30,7 @@ export default function BatchPunchBar({
   timezone,
   authorId,
   roundingMinutes,
+  use24Hour = false,
   label = 'Batch Actions',
   locked = false,
   gridCols,
@@ -42,6 +43,8 @@ export default function BatchPunchBar({
   authorId: string
   /** organizations.timecard_rounding_minutes — every punch lands on it. */
   roundingMinutes: number
+  /** The viewer's 24-hour setting; how a typed time is read and shown. */
+  use24Hour?: boolean
   /**
    * Heading above the buttons. The same component drives a room's own bar and
    * the day-level "All Rooms" bar, and those need telling apart — two
@@ -235,6 +238,7 @@ export default function BatchPunchBar({
       {overlay.kind === 'picker' && (
         <BatchTimeModal
           roundingMinutes={roundingMinutes}
+          use24Hour={use24Hour}
           type={overlay.type}
           mode={overlay.mode}
           scope={timecards}
@@ -310,7 +314,9 @@ export default function BatchPunchBar({
                 </ul>
               </div>
             )}
-            <Button className="w-full py-3" onClick={() => setOverlay({ kind: 'none' })}>Done</Button>
+            {/* Focused, so the Enter that applied a typed time can close the
+                summary too — the whole punch stays on the keyboard (2026-12-08). */}
+            <Button autoFocus className="w-full py-3" onClick={() => setOverlay({ kind: 'none' })}>Done</Button>
           </div>
         </div>
       )}
