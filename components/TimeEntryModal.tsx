@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { NETWORK_CODE } from '@/lib/supabase/retryFetch'
 import { PunchType, PUNCH_LABELS, Punch, getChronologyError, roundWallTime } from '@/lib/punches'
 import { zonedWallTimeToUtc, utcToZonedParts, addDays } from '@/lib/datetime'
 import Button from '@/components/ui/Button'
@@ -53,6 +54,11 @@ export default function TimeEntryModal({
   const supabase = createClient()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  // Set when a save in THIS dialog got no answer. It may have landed anyway
+  // (a slow write that outlived the time limit), so the next Save reads the
+  // punch back before inserting — or one press of Save again would record the
+  // same start twice. punches has no unique key to refuse the second one.
+  const uncertain = useRef(false)
   const [travelDay, setTravelDay] = useState(isTravelDay)
 
   // For a NEW punch, default the time to the current wall-clock time in the
@@ -119,7 +125,17 @@ export default function TimeEntryModal({
     }
 
     setLoading(true)
-    const existing = allPunches.find(p => p.punch_type === type)
+    let existing: { id: string } | undefined = allPunches.find(p => p.punch_type === type)
+    if (!existing && uncertain.current) {
+      const { data: landed, error: readError } = await supabase.from('punches')
+        .select('id').eq('timecard_id', timecardId).eq('punch_type', type).limit(1)
+      if (readError) {
+        setLoading(false)
+        setError(readError.message)
+        return
+      }
+      existing = landed?.[0]
+    }
     const written = { punched_at: combined.toISOString(), source: 'staff' as const, created_by: authorId }
     // .select() on the write for two reasons: a verified write (an UPDATE that
     // matches no policy returns success with zero rows — CLAUDE.md), and the
@@ -140,6 +156,7 @@ export default function TimeEntryModal({
     setLoading(false)
 
     if (result.error) {
+      if (result.error.code === NETWORK_CODE) uncertain.current = true
       setError(result.error.message)
       return
     }

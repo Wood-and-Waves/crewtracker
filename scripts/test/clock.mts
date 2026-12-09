@@ -21,7 +21,7 @@ import { punchRefusal } from '../../lib/clockPunch.ts'
 import { summarizeCrewHours, type CrewHoursInput } from '../../lib/crewHours.ts'
 import { buildCrewMessage } from '../../lib/timesheet.ts'
 import { parseTypedTime, formatWallTime, typedTimeText } from '../../lib/typedTime.ts'
-import { retryFetch } from '../../lib/supabase/retryFetch.ts'
+import { retryFetch, NETWORK_MESSAGE, NETWORK_CODE } from '../../lib/supabase/retryFetch.ts'
 
 let pass = 0, fail = 0
 const check = (name: string, actual: unknown, expected: unknown) => {
@@ -626,6 +626,28 @@ console.log('\nretryFetch — a refused read is asked once more')
   stub([401, 200])
   await retryFetch(REST, { method: 'POST', body: new Blob(['x']) })
   check('a body that cannot be sent twice is not retried', calls, 1)
+
+  console.log('\nretryFetch — a dropped connection says so in words')
+  const drop = () => { calls = 0; globalThis.fetch = (async () => { calls++; throw new TypeError('Load failed') }) as typeof fetch }
+  drop()
+  const w = await retryFetch(REST, { method: 'POST', body: '{"a":1}' })
+  check('a write that cannot connect answers 504 (postgrest-js does not resend it)', w.status, 504)
+  check('…sent once, never twice', calls, 1)
+  const wb = await w.json()
+  check('…with the sentence Dan approved', wb.message, "Couldn't reach the server. Check your connection.")
+  check('…and a code the dialog can recognise', wb.code, NETWORK_CODE)
+  check('the constant is that sentence', NETWORK_MESSAGE, "Couldn't reach the server. Check your connection.")
+  drop()
+  check('a read that cannot connect answers 503 (postgrest-js retries reads)', (await retryFetch(REST)).status, 503)
+  drop()
+  let threw = false
+  try { await retryFetch('https://x.supabase.co/auth/v1/user') } catch { threw = true }
+  check('auth calls are left exactly as fetch behaves', threw, true)
+  const ac = new AbortController(); ac.abort()
+  globalThis.fetch = (async (_i: unknown, init?: RequestInit) => { if (init?.signal?.aborted) throw new DOMException('aborted', 'AbortError'); return new Response(null) }) as typeof fetch
+  let aborted = ''
+  try { await retryFetch(REST, { signal: ac.signal }) } catch (e) { aborted = (e as Error).name }
+  check('a caller cancelling is passed through, not called a lost connection', aborted, 'AbortError')
   globalThis.fetch = realFetch
   console.warn = realWarn
 }

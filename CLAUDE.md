@@ -2376,7 +2376,14 @@ act that ships to customers, and any pending migrations go through the steps abo
   show. The same refusal on the `shows` read is a `notFound()`, which is the parked "random 404,
   refresh fixes it". The wrapper retries a `/rest/v1/` 401 once after 1 s (a 401 changed
   nothing, so writes are safe too; auth calls and one-shot bodies are left alone), and the
-  tracker now THROWS on a failed show or days read instead of rendering empty. Any page that
+  tracker now THROWS on a failed show or days read instead of rendering empty.
+  **The same file says a dropped connection in words**: a request that throws, or gets no answer
+  in 15 s, comes back as an error reading "Couldn't reach the server. Check your connection."
+  (Dan's wording) instead of "TypeError: Load failed" — reads as a 503 (postgrest-js retries
+  those), writes as a 504 (it does not: a lost write is never resent behind anybody's back).
+  A timed-out write MAY HAVE LANDED, so a retry must check first: TimeEntryModal reads the punch
+  back before inserting again (verified on dev: a landed-but-unanswered save, then Save again,
+  left one punch), and BatchPunchBar reloads the page after every attempt. Any page that
   turns a read error into "nothing here" has the same latent bug; check `error` before `data`.
 - **EVERY `router.refresh()` PAINTED ONE WRITE BEHIND for nine days, and the fix is one
   component** (2026-10-04 → 10-13; `components/RefreshNudge.tsx`). Dan, on TxDOT: *"I clocked

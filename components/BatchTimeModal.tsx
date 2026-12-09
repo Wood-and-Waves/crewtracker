@@ -179,7 +179,13 @@ export default function BatchTimeModal({
           {group.people.map(tc => {
             const isChecked = checked.has(tc.id)
             const eligible = isEligibleForBatch(tc.punches, tc.is_travel_day, type, tc.absence)
-            const reason = eligible ? null : ineligibilityReason(tc.punches, tc.is_travel_day, type, tc.absence)
+            // The fill-in version names every reason; the update version names
+            // only the ones that are a state of the DAY — travel, no-show,
+            // cancelled — because that is when an unticked name otherwise sits
+            // there unexplained (Dan, 2026-12-09: "why am I not selected?").
+            // Somebody simply not punched yet needs no label in an update.
+            const showReason = mode === 'apply' ? !eligible : (tc.is_travel_day || !!tc.absence)
+            const reason = showReason ? ineligibilityReason(tc.punches, tc.is_travel_day, type, tc.absence) : null
             return (
               <label
                 key={tc.id}
@@ -197,7 +203,7 @@ export default function BatchTimeModal({
                   </p>
                   <p className="text-xs text-muted truncate">{tc.role}</p>
                 </div>
-                {mode === 'apply' && reason && (
+                {reason && (
                   <span className="text-[10px] uppercase tracking-wide text-muted/70 shrink-0">{reason}</span>
                 )}
               </label>
