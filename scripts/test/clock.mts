@@ -21,6 +21,7 @@ import { punchRefusal } from '../../lib/clockPunch.ts'
 import { summarizeCrewHours, type CrewHoursInput } from '../../lib/crewHours.ts'
 import { buildCrewMessage } from '../../lib/timesheet.ts'
 import { parseTypedTime, formatWallTime, typedTimeText } from '../../lib/typedTime.ts'
+import { retryFetch } from '../../lib/supabase/retryFetch.ts'
 
 let pass = 0, fail = 0
 const check = (name: string, actual: unknown, expected: unknown) => {
@@ -596,6 +597,38 @@ check('the box opens on its short form', typedTimeText('07:00'), '7:00a')
 check('…in the evening', typedTimeText('19:15'), '7:15p')
 check('…for a 24-hour account', typedTimeText('07:00', true), '07:00')
 check('what the box opens on reads back as itself', parseTypedTime(typedTimeText('19:15'), '19:15'), '19:15')
+
+console.log('\nretryFetch — a refused read is asked once more')
+{
+  const realFetch = globalThis.fetch
+  const realWarn = console.warn
+  console.warn = () => {}
+  let calls = 0
+  const stub = (statuses: number[]) => {
+    calls = 0
+    globalThis.fetch = (async () => new Response(null, { status: statuses[Math.min(calls++, statuses.length - 1)] })) as typeof fetch
+  }
+  const REST = 'https://x.supabase.co/rest/v1/work_days?show_id=eq.1'
+  stub([401, 200])
+  check('a 401 from the data API is retried…', (await retryFetch(REST)).status, 200)
+  check('…exactly once more', calls, 2)
+  stub([401, 401])
+  check('a second 401 is believed', (await retryFetch(REST)).status, 401)
+  check('…and not asked a third time', calls, 2)
+  stub([200])
+  await retryFetch(REST)
+  check('a good answer is asked once', calls, 1)
+  stub([401, 200])
+  check('sign-in calls are never retried', (await retryFetch('https://x.supabase.co/auth/v1/user')).status, 401)
+  stub([401, 200])
+  await retryFetch(REST, { method: 'PATCH', body: '{"a":1}' })
+  check('a write with a text body is retried (a 401 changed nothing)', calls, 2)
+  stub([401, 200])
+  await retryFetch(REST, { method: 'POST', body: new Blob(['x']) })
+  check('a body that cannot be sent twice is not retried', calls, 1)
+  globalThis.fetch = realFetch
+  console.warn = realWarn
+}
 
 console.log(`\n${pass} passed, ${fail} failed\n`)
 process.exit(fail > 0 ? 1 : 0)

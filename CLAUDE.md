@@ -2367,6 +2367,17 @@ act that ships to customers, and any pending migrations go through the steps abo
 
 ## Past incidents worth remembering
 
+- **A READ REFUSED AS "NOT SIGNED IN" IS ASKED ONCE MORE, A SECOND LATER**
+  (`lib/supabase/retryFetch.ts`, both Supabase clients, 2026-12-09). Dan: a tracker left open in
+  a tab came back reading "No days generated for this show yet" until refreshed. The production
+  edge logs showed why: the session renewed on return (a token lives an hour), the tracker's
+  twelve parallel reads went out a second later on the SAME fresh token, eleven answered 200 and
+  `work_days` alone answered 401 — no reason logged. The page took the failed read for an empty
+  show. The same refusal on the `shows` read is a `notFound()`, which is the parked "random 404,
+  refresh fixes it". The wrapper retries a `/rest/v1/` 401 once after 1 s (a 401 changed
+  nothing, so writes are safe too; auth calls and one-shot bodies are left alone), and the
+  tracker now THROWS on a failed show or days read instead of rendering empty. Any page that
+  turns a read error into "nothing here" has the same latent bug; check `error` before `data`.
 - **EVERY `router.refresh()` PAINTED ONE WRITE BEHIND for nine days, and the fix is one
   component** (2026-10-04 → 10-13; `components/RefreshNudge.tsx`). Dan, on TxDOT: *"I clocked
   the time here and the accrued hours stayed at 0. If I click travel in, the hours populate."*

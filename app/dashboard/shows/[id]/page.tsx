@@ -56,9 +56,9 @@ export default async function ShowDetailPage({
   const requestedDayNumber = day && /^\d+$/.test(day) ? parseInt(day) : null
   const [
     user,
-    { data: show },
+    { data: show, error: showError },
     { data: ruleset },
-    { data: workDays },
+    { data: workDays, error: workDaysError },
     pmSide,
     { data: allShowRooms },
     { data: timecardRows, error: timecardsError },
@@ -106,6 +106,14 @@ export default async function ShowDetailPage({
   // live here. Moved to Edit Show (2026-08-06): approving a call is an admin act
   // on the whole show, and it had no business sitting beside the punch controls.
   if (!user) redirect('/login')
+
+  // A read that FAILED is not a show with nothing in it (2026-12-09). Both of
+  // these used to be read as empty: a refused days read printed "No days
+  // generated for this show yet" over a show with a full week, and a refused
+  // show read was a 404. PGRST116 is .single() finding no row — a show the
+  // caller cannot see, which IS a 404 — so only that one falls through.
+  if (showError && showError.code !== 'PGRST116') throw new Error(`Could not load the show: ${showError.message}`)
+  if (workDaysError) throw new Error(`Could not load the show's days: ${workDaysError.message}`)
 
   if (!show) notFound()
   // Belt and braces: RLS already hides every show from someone with no live
