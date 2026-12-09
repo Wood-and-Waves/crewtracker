@@ -271,7 +271,7 @@ export default function MobileRoomTracker({
         <div className="space-y-8">
           {/* Page-level control above the content it governs — no box. */}
           {dayCrew.length > 0 && (
-            <BatchPunchBar timecards={dayCrew} dayDate={dayDate} timezone={timezone} authorId={authorId} roundingMinutes={roundingMinutes} use24Hour={use24Hour} locked={locked} />
+            <BatchPunchBar timecards={dayCrew} roomNames={Object.fromEntries(rooms.map(r => [r.id, r.name]))} dayDate={dayDate} timezone={timezone} authorId={authorId} roundingMinutes={roundingMinutes} use24Hour={use24Hour} locked={locked} />
           )}
           {rooms.map(room => {
             const crew = roomCrew[room.id] || []

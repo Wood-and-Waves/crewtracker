@@ -256,6 +256,8 @@ export function getChronologyError(
 // Minimal shape the batch helpers need from a timecard.
 export type BatchTimecard = {
   id: string
+  /** Only read to group the All Rooms dialog by room. */
+  room_id?: string
   crew_member_name: string
   role: string
   is_travel_day: boolean

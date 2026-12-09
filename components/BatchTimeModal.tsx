@@ -26,6 +26,7 @@ export default function BatchTimeModal({
   timezone,
   roundingMinutes,
   use24Hour = false,
+  roomNames,
   onCancel,
   onConfirm,
 }: {
@@ -38,6 +39,12 @@ export default function BatchTimeModal({
   /** The viewer's 24-hour setting; how a typed time is read and shown. */
   use24Hour?: boolean
   timezone: string
+  /**
+   * Room names by id, from the All Rooms bar only. When the people span more
+   * than one room the list is grouped under each room's name, in the order the
+   * tracker shows them, so the dialog reads like the page beneath it.
+   */
+  roomNames?: Record<string, string>
   onCancel: () => void
   onConfirm: (when: Date, checkedIds: Set<string>, markTravel: boolean) => void
 }) {
@@ -71,6 +78,22 @@ export default function BatchTimeModal({
   const [checked, setChecked] = useState<Set<string>>(
     () => new Set(scope.filter(initialChecked).map(tc => tc.id))
   )
+
+  // One group per room, in the order the people arrive (the caller sends them
+  // room by room). A single room — or no names — is one unheaded group, which
+  // is every room's own bar: a heading naming the room you just pressed in
+  // would say nothing.
+  const groups: { key: string; name: string | null; people: BatchTimecard[] }[] = []
+  const spansRooms = !!roomNames && new Set(scope.map(tc => tc.room_id)).size > 1
+  for (const tc of scope) {
+    const key = spansRooms ? (tc.room_id ?? '') : 'all'
+    let group = groups.find(g => g.key === key)
+    if (!group) {
+      group = { key, name: spansRooms ? (roomNames?.[key] ?? 'Room') : null, people: [] }
+      groups.push(group)
+    }
+    group.people.push(tc)
+  }
 
   function toggle(id: string) {
     setChecked(prev => {
@@ -144,8 +167,16 @@ export default function BatchTimeModal({
           )}
         </div>
 
-        <div className="overflow-y-auto px-6 border-t border-line divide-y divide-line">
-          {scope.map(tc => {
+        <div className="overflow-y-auto px-6 border-t border-line">
+          {groups.map(group => (
+          <div key={group.key}>
+          {group.name !== null && (
+            <p className="font-display text-[11px] uppercase tracking-wider text-muted pt-4 pb-1 border-b border-line">
+              {group.name}
+            </p>
+          )}
+          <div className="divide-y divide-line">
+          {group.people.map(tc => {
             const isChecked = checked.has(tc.id)
             const eligible = isEligibleForBatch(tc.punches, tc.is_travel_day, type, tc.absence)
             const reason = eligible ? null : ineligibilityReason(tc.punches, tc.is_travel_day, type, tc.absence)
@@ -172,6 +203,9 @@ export default function BatchTimeModal({
               </label>
             )
           })}
+          </div>
+          </div>
+          ))}
         </div>
 
         <div className="flex gap-3 p-6 pt-4 border-t border-line">

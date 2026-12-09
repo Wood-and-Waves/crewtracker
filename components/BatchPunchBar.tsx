@@ -32,6 +32,7 @@ export default function BatchPunchBar({
   roundingMinutes,
   use24Hour = false,
   label = 'Batch Actions',
+  roomNames,
   locked = false,
   gridCols,
   columns,
@@ -52,6 +53,8 @@ export default function BatchPunchBar({
    * people. Scope is whatever `timecards` is; this just names it.
    */
   label?: string | null
+  /** Room names by id: given only to the All Rooms bar, whose dialog groups people by room. */
+  roomNames?: Record<string, string>
   /** Show is finalized: batch punching is refused by the database. */
   locked?: boolean
   /**
@@ -242,6 +245,7 @@ export default function BatchPunchBar({
           type={overlay.type}
           mode={overlay.mode}
           scope={timecards}
+          roomNames={roomNames}
           dayDate={dayDate}
           timezone={timezone}
           onCancel={() => setOverlay({ kind: 'none' })}

@@ -304,7 +304,11 @@ export default async function ShowDetailPage({
   // Day summary — sum the day's worked hours the same way each TimecardRow
   // displays them: only wrapped cards contribute, using the raw ST/OT/DT
   // worked-hours convention (not the ceiling-rounded "paid" totals).
-  const dayTimecards = roomsList.flatMap(r => roomTimecards[r.id] || []).sort(byFirstName)
+  // Room by room, in the page's room order, first name within each — the order
+  // the tracker itself reads in. It was re-sorted by first name across rooms
+  // until 2026-12-09, so the All Rooms batch dialog mixed Ballroom and Breakout
+  // people into one A–Z list that matched nothing on the page beneath it.
+  const dayTimecards = roomsList.flatMap(r => roomTimecards[r.id] || [])
 
   // One column set for the whole day, shared by every room. Computed here
   // rather than per room so two rooms side by side are never different widths.
@@ -509,6 +513,7 @@ export default async function ShowDetailPage({
               timecards={dayTimecards}
               dayDate={activeDay.date}
               timezone={timezone}
+              roomNames={roomNameById}
               label={`All Rooms · ${dayTimecards.length} crew`}
               gridCols={punchGridCols(dayPunchTypes.length)}
               columns={dayPunchTypes}
